@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity, BinarySensorEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import SmartPoolConnectConfigEntry
@@ -34,7 +33,6 @@ class NexusOnlineBinarySensor(CoordinatorEntity[NexusCoordinator], BinarySensorE
     _attr_has_entity_name = False
     _attr_name = "Nexus"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
     def __init__(self, coordinator: NexusCoordinator) -> None:
         super().__init__(coordinator)
         pool_id = coordinator.entry.data[CONF_POOL_ID]

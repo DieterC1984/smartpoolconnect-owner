@@ -561,7 +561,6 @@ class NexusLastDataReceivedSensor(
     _attr_has_entity_name = False
     _attr_name = "Nexus last data received"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator: NexusCoordinator) -> None:
         super().__init__(coordinator)
