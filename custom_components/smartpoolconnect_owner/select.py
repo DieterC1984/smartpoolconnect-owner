@@ -19,6 +19,27 @@ from .api import (
 from .entity import SmartPoolConnectEntity
 
 
+# V2 has a separate Filter Pump on/off switch.
+# The standard speed selector must therefore not offer Off.
+# Filter schedules and V3 options remain unchanged.
+V2_STANDARD_PUMP_SPEED_OPTIONS = (
+    "low",
+    "medium",
+    "high",
+    "maximum",
+)
+
+
+def _is_v2(status: PoolStatus | None) -> bool:
+    """Accept both numeric and formatted API version representations."""
+    if status is None:
+        return False
+
+    version = getattr(status, "api_version", None)
+
+    return str(version).strip().lower().removeprefix("v") == "2"
+
+
 @dataclass(frozen=True, kw_only=True)
 class SmartPoolSelectDescription(SelectEntityDescription):
     """Describe a SmartPool select."""
@@ -40,10 +61,16 @@ def _set_filter_schedule_pump_speed(index: int):
         settings = await entity.coordinator.client.async_get_filter_settings(
             force_refresh=True
         )
+
         schedule = getattr(settings, f"schedule_{index}")
+
         if schedule is None:
-            raise RuntimeError("Filter settings could not be read before update")
+            raise RuntimeError(
+                "Filter settings could not be read before update"
+            )
+
         schedule.pump_speed = value
+
         await entity.coordinator.client.async_set_filter_settings(settings)
 
     return setter
@@ -51,18 +78,24 @@ def _set_filter_schedule_pump_speed(index: int):
 
 async def _set_backwash_pump_speed(entity, value: str) -> None:
     settings = await entity.coordinator.client.async_get_backwash_settings()
+
     settings.pump_speed = value
+
     await entity.coordinator.client.async_set_backwash_settings(settings)
 
 
 async def _set_eco_valve_regulation(entity, value: str) -> None:
     settings = await entity.coordinator.client.async_get_eco_valve_settings()
+
     settings.regulation = value
+
     await entity.coordinator.client.async_set_eco_valve_settings(settings)
 
 
 async def _set_temperature_pump_speed(entity, value: str) -> None:
-    await entity.coordinator.client.async_set_temperature_settings(pump_speed=value)
+    await entity.coordinator.client.async_set_temperature_settings(
+        pump_speed=value
+    )
 
 
 SELECTS: tuple[SmartPoolSelectDescription, ...] = (
@@ -124,6 +157,7 @@ SELECTS: tuple[SmartPoolSelectDescription, ...] = (
     ),
 )
 
+
 NAMES = {
     "filter_pump_speed": "Filter Pump Standard Speed",
     "filter_schedule_1_pump_speed": "Filter Schedule 1 Pump Speed",
@@ -133,6 +167,7 @@ NAMES = {
     "eco_valve_regulation": "Eco Valve Regulation",
     "temperature_pump_speed": "Temperature Pump Speed",
 }
+
 
 _CAPABILITY_BY_KEY = {
     "filter_pump_speed": "filter",
@@ -153,8 +188,11 @@ async def async_setup_entry(
     """Set up select entities from detected capabilities."""
 
     capabilities = (
-        entry.runtime_data.data.capabilities if entry.runtime_data.data else frozenset()
+        entry.runtime_data.data.capabilities
+        if entry.runtime_data.data
+        else frozenset()
     )
+
     async_add_entities(
         SmartPoolSelect(entry.runtime_data, description)
         for description in SELECTS
@@ -167,10 +205,27 @@ class SmartPoolSelect(SmartPoolConnectEntity, SelectEntity):
 
     entity_description: SmartPoolSelectDescription
 
-    def __init__(self, coordinator, description: SmartPoolSelectDescription) -> None:
+    def __init__(
+        self,
+        coordinator,
+        description: SmartPoolSelectDescription,
+    ) -> None:
         super().__init__(coordinator, description.key)
+
         self.entity_description = description
         self._attr_name = NAMES[description.key]
+
+    @property
+    def options(self) -> list[str]:
+        """Restrict only the V2 standard pump speed selector."""
+
+        if (
+            self.entity_description.key == "filter_pump_speed"
+            and _is_v2(self.coordinator.data)
+        ):
+            return list(V2_STANDARD_PUMP_SPEED_OPTIONS)
+
+        return list(self.entity_description.options)
 
     @property
     def available(self) -> bool:
@@ -180,17 +235,23 @@ class SmartPoolSelect(SmartPoolConnectEntity, SelectEntity):
                 and self.coordinator.data is not None
                 and self.coordinator.data.temperature_valid
             )
+
         return super().available
 
     @property
     def current_option(self) -> str | None:
         if self.coordinator.data is None:
             return None
-        return self.entity_description.value_fn(self.coordinator.data)
+
+        value = self.entity_description.value_fn(
+            self.coordinator.data
+        )
+
+        return value if value in self.options else None
 
     async def async_select_option(self, option: str) -> None:
-        if option not in self.entity_description.options:
+        if option not in self.options:
             raise ValueError(f"Unsupported option: {option}")
+
         await self.entity_description.set_fn(self, option)
         await self.coordinator.async_request_refresh()
-
