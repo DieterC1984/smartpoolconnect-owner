@@ -193,3 +193,4 @@ class SmartPoolSelect(SmartPoolConnectEntity, SelectEntity):
             raise ValueError(f"Unsupported option: {option}")
         await self.entity_description.set_fn(self, option)
         await self.coordinator.async_request_refresh()
+
